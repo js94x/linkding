@@ -80,22 +80,6 @@ CMD curl -f http://localhost:${LD_SERVER_PORT:-9090}/${LD_CONTEXT_PATH}health ||
 CMD ["./bootstrap.sh"]
 
 
-FROM node:22-alpine AS ublock-build
-WORKDIR /etc/linkding
-# Install necessary tools
-# Download and unzip the latest uBlock Origin Lite release
-# Patch manifest to enable annoyances by default
-RUN apk add --no-cache curl jq unzip && \
-    TAG=$(curl -sL https://api.github.com/repos/uBlockOrigin/uBOL-home/releases/latest | jq -r '.tag_name') && \
-    DOWNLOAD_URL=https://github.com/uBlockOrigin/uBOL-home/releases/download/$TAG/uBOLite_$TAG.chromium.zip && \
-    echo "Downloading $DOWNLOAD_URL" && \
-    curl -L -o uBOLite.zip $DOWNLOAD_URL && \
-    unzip uBOLite.zip -d uBOLite.chromium.mv3 && \
-    rm uBOLite.zip && \
-    jq '.declarative_net_request.rule_resources |= map(if .id == "annoyances-overlays" or .id == "annoyances-cookies" or .id == "annoyances-social" or .id == "annoyances-widgets" or .id == "annoyances-others" then .enabled = true else . end)' \
-        uBOLite.chromium.mv3/manifest.json > temp.json && \
-    mv temp.json uBOLite.chromium.mv3/manifest.json
-
 
 FROM linkding AS linkding-plus
 # install chromium
@@ -109,10 +93,8 @@ RUN apt-get install -y gnupg2 apt-transport-https ca-certificates && \
 # install single-file-cli
 RUN npm install -g single-file-cli@2.0.75
 # copy uBlock
-COPY --from=ublock-build /etc/linkding/uBOLite.chromium.mv3 uBOLite.chromium.mv3/
 # create chromium profile folder for user running background tasks and set permissions
 RUN mkdir -p chromium-profile &&  \
-    chown -R www-data:www-data chromium-profile &&  \
-    chown -R www-data:www-data uBOLite.chromium.mv3
+    chown -R www-data:www-data chromium-profile
 # enable snapshot support
 ENV LD_ENABLE_SNAPSHOTS=True
